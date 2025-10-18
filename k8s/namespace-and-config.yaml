@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: vehicle-monitoring
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: api-keys
+  namespace: vehicle-monitoring
+type: Opaque
+stringData:
+  api-key: "iMaVvZ9IEtn8iykWHee1jASDpVBk1RCAiRzO7G8wFP8="
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vehicle-monitoring-config
+  namespace: vehicle-monitoring
+data:
+  MONGODB_URI: "mongodb://mongodb:27017/vehicle_monitoring"
+  MQTT_HOST: "mqtt"
+  MQTT_PORT: "1883"

@@ -1,0 +1,109 @@
+version: '3.8'
+
+services:
+  # MongoDB Database
+  mongo:
+    image: mongo:5.0
+    container_name: vehicle-monitoring-mongodb
+    restart: unless-stopped
+    volumes:
+      - mongo_data:/data/db
+    ports:
+      - "27017:27017"
+    environment:
+      - MONGO_INITDB_DATABASE=vehicle_monitoring
+    networks:
+      - vehicle_network
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/vehicle_monitoring --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # Mosquitto MQTT Broker
+  mqtt:
+    image: eclipse-mosquitto:2
+    container_name: vehicle-monitoring-mqtt
+    restart: unless-stopped
+    volumes:
+      - ./mqtt/config:/mosquitto/config
+      - ./mqtt/data:/mosquitto/data
+      - ./mqtt/log:/mosquitto/log
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    networks:
+      - vehicle_network
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_sub -t '$$SYS/#' -C 1 | grep -v Error || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # Backend Service
+  backend:
+    build:
+      context: ./backend
+    container_name: vehicle-monitoring-backend
+    restart: unless-stopped
+    depends_on:
+      - mongo
+      - mqtt
+    env_file:
+      - ./backend/.env.production
+    ports:
+      - "3000:3000"
+    networks:
+      - vehicle_network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # Frontend Dashboard
+  frontend:
+    build:
+      context: ./frontend
+    container_name: vehicle-monitoring-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    env_file:
+      - ./frontend/.env.production
+    ports:
+      - "5173:80"
+    networks:
+      - vehicle_network
+
+  # ML Service (Optional)
+  ml-service:
+    build:
+      context: ./ml-service
+    container_name: vehicle-monitoring-ml
+    restart: unless-stopped
+    depends_on:
+      - mongo
+      - backend
+    env_file:
+      - ./ml-service/.env.production
+    ports:
+      - "5001:5001"
+    networks:
+      - vehicle_network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:5001/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+networks:
+  vehicle_network:
+    driver: bridge
+
+volumes:
+  mongo_data:

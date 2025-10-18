@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: simulator
+  namespace: vehicle-monitoring
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: simulator
+  template:
+    metadata:
+      labels:
+        app: simulator
+    spec:
+      containers:
+      - name: simulator
+        image: iot-enabledvehiclemonitoringdashboard-simulator:latest
+        imagePullPolicy: IfNotPresent
+        env:
+        - name: MQTT_HOST
+          value: "mqtt"
+        - name: MQTT_BROKER
+          value: "mqtt"
+        - name: MQTT_PORT
+          value: "1883"
+        - name: SIMULATION_INTERVAL
+          value: "5"
+        - name: NUM_VEHICLES
+          value: "10"
+        - name: BACKEND_API_URL
+          value: "http://backend:3000/api"
+        - name: REST_API_URL
+          value: "http://backend:3000/api/telemetry"
+        - name: API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: api-keys
+              key: api-key
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "200m"

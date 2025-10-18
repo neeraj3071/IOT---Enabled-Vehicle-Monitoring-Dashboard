@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mqtt-broker
+  namespace: vehicle-monitoring
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mqtt-broker
+  template:
+    metadata:
+      labels:
+        app: mqtt-broker
+    spec:
+      containers:
+      - name: mqtt-broker
+        image: eclipse-mosquitto:2
+        ports:
+        - containerPort: 1883
+        - containerPort: 9001
+        volumeMounts:
+        - name: mosquitto-config
+          mountPath: /mosquitto/config
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "200m"
+      volumes:
+      - name: mosquitto-config
+        configMap:
+          name: mqtt-broker-config
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mqtt-broker-config
+  namespace: vehicle-monitoring
+data:
+  mosquitto.conf: |
+    listener 1883
+    allow_anonymous true
+    log_dest stdout
+    persistence true
+    persistence_location /mosquitto/data/
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mqtt
+  namespace: vehicle-monitoring
+spec:
+  ports:
+  - name: mqtt
+    port: 1883
+    targetPort: 1883
+  - name: websocket
+    port: 9001
+    targetPort: 9001
+  selector:
+    app: mqtt-broker

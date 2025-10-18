@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ml-service
+  namespace: vehicle-monitoring
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ml-service
+  template:
+    metadata:
+      labels:
+        app: ml-service
+    spec:
+      containers:
+      - name: ml-service
+        image: iot-enabledvehiclemonitoringdashboard-ml-service:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 5001
+        env:
+        - name: MONGODB_URI
+          value: "mongodb://mongodb:27017/vehicle_monitoring"
+        - name: BACKEND_API_URL
+          value: "http://backend:3000/api"
+        - name: API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: api-keys
+              key: api-key
+        - name: DEBUG
+          value: "False"
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "200m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 5001
+            httpHeaders:
+            - name: X-API-Key
+              value: "iMaVvZ9IEtn8iykWHee1jASDpVBk1RCAiRzO7G8wFP8="
+          initialDelaySeconds: 20
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 5001
+            httpHeaders:
+            - name: X-API-Key
+              value: "iMaVvZ9IEtn8iykWHee1jASDpVBk1RCAiRzO7G8wFP8="
+          initialDelaySeconds: 30
+          periodSeconds: 20
+        volumeMounts:
+        - name: models
+          mountPath: /app/models
+      volumes:
+      - name: models
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ml-service
+  namespace: vehicle-monitoring
+spec:
+  ports:
+  - port: 5001
+    targetPort: 5001
+  selector:
+    app: ml-service
